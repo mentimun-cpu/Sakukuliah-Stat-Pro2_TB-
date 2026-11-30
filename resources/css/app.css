@@ -9,3 +9,27 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Sembunyikan scrollbar untuk Chrome, Safari dan Opera */
+::-webkit-scrollbar {
+    display: none;
+}
+
+/* Sembunyikan scrollbar untuk IE, Edge dan Firefox */
+html {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Kontras ikon jam & tanggal pada mode gelap */
+@media (prefers-color-scheme: dark) {
+    input[type="time"],
+    input[type="date"] {
+        color-scheme: dark;
+    }
+}
+
+.dark input[type="time"],
+.dark input[type="date"] {
+    color-scheme: dark;
+}
