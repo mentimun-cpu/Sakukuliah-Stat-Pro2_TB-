@@ -29,3 +29,5 @@ Keluarkan HANYA JSON valid tanpa markdown:
   "pertanyaan_bimbingan": ["pertanyaan 1", "pertanyaan 2", "pertanyaan 3"],
   "saran_perbaikan": ["saran 1", "saran 2", "saran 3"]
 }
+
+Berikan jawaban yang spesifik dan analitis. DILARANG menggunakan kalimat klise seperti 'Draf ini membahas...' atau 'Penulis menyatakan...'. Langsung to the point berikan intisari berdasarkan teks.

@@ -18,3 +18,5 @@ Aturan ketat:
   "bukti_disebutkan": ["string"],
   "kesimpulan": "string"
 }
+
+Berikan jawaban yang spesifik dan analitis. DILARANG menggunakan kalimat klise seperti 'Draf ini membahas...' atau 'Penulis menyatakan...'. Langsung to the point berikan intisari berdasarkan teks.

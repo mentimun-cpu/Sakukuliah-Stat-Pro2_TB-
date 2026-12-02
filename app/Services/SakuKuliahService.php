@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\AcademicSession;
 use App\Models\EvaluationLog;
 use Exception;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -13,18 +15,24 @@ class SakuKuliahService
 {
     protected string $apiKey;
     protected string $model;
-    protected string $promptVersion = 'v1';
+    protected string $fallbackModel;
+    protected string $baseUrl;
+    protected int $timeout;
+    protected string $promptVersion = 'v2';
 
     public function __construct(
         protected ScheduleCalculatorService $calculator
     ) {
-        $this->apiKey = trim((string) (config('services.gemini.api_key') ?: env('GEMINI_API_KEY')));
-        $this->model = trim((string) (config('services.gemini.model') ?: env('GEMINI_MODEL', 'gemini-3.6-flash')));
+        $this->baseUrl = rtrim((string) config('services.ollama.url', 'http://127.0.0.1:11434'), '/');
+        $this->model = (string) config('services.ollama.model', 'llama3.2:3b');
+        $this->fallbackModel = (string) config('services.ollama.fallback_model', 'llama3.2:1b');
+        $this->timeout = (int) config('services.ollama.timeout', 90);
+        $this->apiKey = 'ollama-local';
     }
 
     public function bedahDraf(string $drafTulisan, string $jenisDokumen = 'Esai'): array
     {
-        @set_time_limit(120);
+        @set_time_limit(180);
 
         $cleanDraft = trim($drafTulisan);
         if (mb_strlen($cleanDraft) < 40) {
@@ -119,11 +127,14 @@ class SakuKuliahService
 
     public function rencanakanMingguKuliah(array $jadwalTetap, array $daftarTugas): array
     {
-        @set_time_limit(120);
+        @set_time_limit(180);
         $totalStart = microtime(true);
 
+        // Gabungkan jadwal tersimpan sebelumnya agar jadwal baru ikut dicek bentroknya
+        $combinedJadwal = $this->mergeWithStoredSchedules($jadwalTetap);
+
         try {
-            $hasilKalkulasi = $this->calculator->hitungSlotLuang($jadwalTetap, $daftarTugas);
+            $hasilKalkulasi = $this->calculator->hitungSlotLuang($combinedJadwal, $daftarTugas);
         } catch (Exception $e) {
             $errMsg = 'Input jadwal/tugas tidak valid: ' . $e->getMessage();
             return [
@@ -153,7 +164,7 @@ class SakuKuliahService
         $totalLatency = (int) round((microtime(true) - $totalStart) * 1000);
 
         if (!$stepPlan['ok']) {
-            $fallbackSummary = $this->formatDeterministicFallbackSummary($hasilKalkulasi, $stepPlan['error'] ?? 'Layanan AI sedang sibuk');
+            $fallbackSummary = $this->formatDeterministicFallbackSummary($hasilKalkulasi, $stepPlan['error'] ?? 'Layanan AI lokal gagal');
             return [
                 'status' => 'ERROR',
                 'error' => 'Kalkulasi jadwal berhasil, tetapi penyusunan rekomendasi AI gagal. Detail: ' . ($stepPlan['error'] ?? 'Tidak diketahui'),
@@ -188,6 +199,51 @@ class SakuKuliahService
     public function simpanEvaluationLogs(int $sessionId, array $stepLogs): void
     {
         // Dicatat otomatis per langkah melalui recordLog().
+    }
+
+    protected function mergeWithStoredSchedules(array $jadwalBaru): array
+    {
+        $combined = $jadwalBaru;
+        $seenKeys = [];
+
+        foreach ($combined as $j) {
+            $hari = (string) ($j['hari'] ?? '');
+            $mulai = (string) ($j['mulai'] ?? '');
+            $selesai = (string) ($j['selesai'] ?? '');
+            $nama = (string) ($j['nama'] ?? '');
+            $seenKeys[mb_strtolower("{$hari}|{$mulai}|{$selesai}|{$nama}")] = true;
+        }
+
+        $previousPlans = AcademicSession::where('fitur', 'rencana_mingguan')->latest()->take(5)->get();
+        foreach ($previousPlans as $plan) {
+            $prevItems = json_decode((string) $plan->input_utama, true);
+            if (!is_array($prevItems)) {
+                continue;
+            }
+            foreach ($prevItems as $pj) {
+                if (empty($pj['hari']) || empty($pj['mulai']) || empty($pj['selesai'])) {
+                    continue;
+                }
+                $hari = (string) $pj['hari'];
+                $mulai = (string) $pj['mulai'];
+                $selesai = (string) $pj['selesai'];
+                $nama = (string) ($pj['nama'] ?? 'Jadwal Sebelumnya');
+                $key = mb_strtolower("{$hari}|{$mulai}|{$selesai}|{$nama}");
+
+                if (!isset($seenKeys[$key])) {
+                    $seenKeys[$key] = true;
+                    $combined[] = [
+                        'nama' => $nama,
+                        'aktivitas' => (string) ($pj['aktivitas'] ?? 'Kuliah'),
+                        'hari' => $hari,
+                        'mulai' => $mulai,
+                        'selesai' => $selesai,
+                    ];
+                }
+            }
+        }
+
+        return $combined;
     }
 
     protected function formatDeterministicFallbackSummary(array $kalkulasi, string $detailError): string
@@ -300,7 +356,7 @@ class SakuKuliahService
         $cached = Cache::get($cacheKey);
 
         if (is_array($cached)) {
-            $this->recordLog($fitur, $stepName, true, 0, true, 0, $prompt, (string) json_encode($cached), 'Cache hit');
+            $this->recordLog($fitur, $stepName, true, 0, true, 0, $prompt, (string) json_encode($cached), 'Cache hit', $this->model);
             return ['ok' => true, 'data' => $cached, 'error' => null, 'tokens' => 0, 'cache_hit' => true];
         }
 
@@ -317,7 +373,10 @@ class SakuKuliahService
                     . "). Kembalikan HANYA objek JSON murni yang valid.";
 
             try {
-                $raw = $this->requestGemini($activePrompt);
+                $result = $this->requestOllama($activePrompt);
+                $raw = $result['text'];
+                $usedModel = $result['model'];
+
                 $cleaned = trim((string) preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($raw)));
                 $decoded = json_decode($cleaned, true);
 
@@ -325,7 +384,8 @@ class SakuKuliahService
                     $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
                     $tokens = (int) ceil((mb_strlen($activePrompt) + mb_strlen($raw)) / 4);
                     Cache::put($cacheKey, $decoded, now()->addHours(12));
-                    $this->recordLog($fitur, $stepName, true, $retryCount, false, $latencyMs, $activePrompt, $raw, 'OK');
+
+                    $this->recordLog($fitur, $stepName, true, $retryCount, false, $latencyMs, $activePrompt, $raw, 'OK', $usedModel);
 
                     return ['ok' => true, 'data' => $decoded, 'error' => null, 'tokens' => $tokens, 'cache_hit' => false];
                 }
@@ -339,57 +399,53 @@ class SakuKuliahService
         }
 
         $latencyMs = (int) round((microtime(true) - $startTime) * 1000);
-        $this->recordLog($fitur, $stepName, false, $retryCount, false, $latencyMs, $prompt, $lastError, $lastError);
+        $this->recordLog($fitur, $stepName, false, $retryCount, false, $latencyMs, $prompt, $lastError, $lastError, $this->model);
 
         return ['ok' => false, 'data' => null, 'error' => $lastError, 'tokens' => 0, 'cache_hit' => false];
     }
 
-    protected function requestGemini(string $prompt): string
+    protected function requestOllama(string $prompt): array
     {
-        if ($this->apiKey === '') {
-            throw new RuntimeException('GEMINI_API_KEY belum diisi pada file .env.');
-        }
-
-        $fallbackEnv = trim((string) (config('services.gemini.fallback_model') ?: env('GEMINI_FALLBACK_MODEL', '')));
         $models = array_values(array_unique(array_filter([
             $this->model,
-            $fallbackEnv,
+            $this->fallbackModel,
         ])));
 
         $errors = [];
         foreach ($models as $modelName) {
-            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent";
+            $url = "{$this->baseUrl}/api/chat";
 
-            $http = Http::connectTimeout(10)->timeout(30)->withHeaders(['Content-Type' => 'application/json']);
+            $http = Http::connectTimeout(10)->timeout($this->timeout)->withHeaders(['Content-Type' => 'application/json']);
             if (app()->isLocal()) {
                 $http = $http->withoutVerifying();
             }
 
-            $response = $http->post($url . '?key=' . $this->apiKey, [
-                'contents' => [
-                    ['parts' => [['text' => $prompt]]],
-                ],
-                'generationConfig' => [
-                    'temperature' => 0.2,
-                    'responseMimeType' => 'application/json',
-                ],
-            ]);
+            try {
+                $response = $http->post($url, [
+                    'model' => $modelName,
+                    'messages' => [
+                        ['role' => 'user', 'content' => $prompt],
+                    ],
+                    'stream' => false,
+                    'options' => ['temperature' => 0.2],
+                    'format' => 'json',
+                ]);
 
-            if ($response->successful()) {
-                $text = $response->json('candidates.0.content.parts.0.text');
-                if (is_string($text) && trim($text) !== '') {
-                    return $text;
+                if ($response->successful()) {
+                    $text = $response->json('message.content');
+                    if (is_string($text) && trim($text) !== '') {
+                        return ['text' => $text, 'model' => $modelName];
+                    }
+                    $errors[] = "[{$modelName}] Respons kosong";
+                    continue;
                 }
-                $errors[] = "[{$modelName}] Respons kosong";
+
+                $status = $response->status();
+                $msg = (string) ($response->json('error') ?? $response->json('error.message') ?? $response->body());
+                $errors[] = "[{$modelName} HTTP {$status}] " . mb_substr($msg, 0, 180);
+            } catch (ConnectionException $e) {
+                $errors[] = "[{$modelName} Connection] " . mb_substr($e->getMessage(), 0, 180);
                 continue;
-            }
-
-            $status = $response->status();
-            $msg = (string) ($response->json('error.message') ?? $response->body());
-            $errors[] = "[{$modelName} HTTP {$status}] " . mb_substr($msg, 0, 180);
-
-            if (!in_array($status, [404, 429, 503], true)) {
-                break;
             }
         }
 
@@ -416,17 +472,18 @@ class SakuKuliahService
         int $latencyMs,
         string $inputText,
         string $outputText,
-        string $notes
+        string $notes,
+        string $usedModel
     ): void {
         $inTokens = $cacheHit ? 0 : (int) ceil(mb_strlen($inputText) / 4);
         $outTokens = $cacheHit ? 0 : (int) ceil(mb_strlen($outputText) / 4);
-        $costEst = (($inTokens / 1_000_000) * 0.15) + (($outTokens / 1_000_000) * 0.60);
+        $costEst = 0.0;
 
         EvaluationLog::create([
             'fitur' => $fitur,
             'step_name' => $stepName,
             'prompt_version' => $this->promptVersion,
-            'model_name' => $this->model,
+            'model_name' => $usedModel,
             'is_valid_schema' => $isValid,
             'retry_count' => $retryCount,
             'cache_hit' => $cacheHit,

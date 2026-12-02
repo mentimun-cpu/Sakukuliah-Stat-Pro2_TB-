@@ -1,7 +1,7 @@
 <!-- FORM 2: ANTI-TABRAKAN MINGGU KULIAH (MULTI-INPUT + DATE PICKER) -->
 <div x-data="scheduleFormApp()" class="bg-white dark:bg-[#161615] p-6 rounded-xl shadow-sm border border-[#e3e3e0] dark:border-[#3E3E3A] mb-6">
     <h2 class="text-lg font-semibold text-[#F53003] dark:text-[#FF4433] mb-1">Perencana Minggu Anti-Tabrakan</h2>
-    <p class="text-xs text-[#706f6c] dark:text-[#A1A09A] mb-5">Tambahkan beberapa jadwal kuliah & tenggat tugas untuk mendeteksi bentrok secara otomatis.</p>
+    <p class="text-xs text-[#706f6c] dark:text-[#A1A09A] mb-5">Tambahkan beberapa jadwal kuliah &amp; tenggat tugas untuk mendeteksi bentrok secara otomatis.</p>
 
     <form action="{{ route('sakukuliah.jadwal') }}" method="POST" @submit="syncToLocalStorage()" class="space-y-6">
         @csrf
@@ -80,7 +80,7 @@
         <!-- MULTI-INPUT DAFTAR TUGAS (DEADLINE DATE PICKER) -->
         <div class="p-4 rounded-xl bg-[#FDFDFC] dark:bg-[#0a0a0a] border border-[#e3e3e0] dark:border-[#3E3E3A] space-y-3">
             <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">Daftar Tugas & Deadline</h3>
+                <h3 class="text-sm font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">Daftar Tugas &amp; Deadline</h3>
                 <button type="button" @click="addTugas()"
                         class="text-xs font-medium px-3 py-1.5 rounded-lg border border-[#F53003]/40 text-[#F53003] dark:text-[#FF4433] hover:bg-[#F53003]/10 transition cursor-pointer">
                     + Tambah Tugas
@@ -117,6 +117,23 @@
                 </div>
             </template>
         </div>
+
+        <template x-if="detectedConflicts.length > 0">
+            <div class="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
+                <p class="font-semibold flex items-center gap-1.5">
+                    <span>Peringatan Bentrok Jadwal Terdeteksi (<span x-text="detectedConflicts.length"></span>):</span>
+                </p>
+                <ul class="list-disc pl-5 space-y-1">
+                    <template x-for="(c, idx) in detectedConflicts" :key="idx">
+                        <li>
+                            <strong x-text="c.hari"></strong>:
+                            <span x-text="c.item1"></span> bertabrakan dengan <span x-text="c.item2"></span>
+                            (<span class="font-mono" x-text="c.rentang"></span>)
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </template>
 
         <button type="submit"
                 class="w-full bg-[#F53003] hover:bg-[#d32a02] dark:bg-[#F61500] dark:hover:bg-[#d91400] text-white font-medium py-2.5 px-4 rounded-lg text-sm transition cursor-pointer">
@@ -222,6 +239,79 @@ document.addEventListener('alpine:init', () => {
 
         removeTugas(idx) {
             if (this.tugass.length > 1) this.tugass.splice(idx, 1);
+        },
+
+        toMinutes(hhmm) {
+            if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+            const [h, m] = hhmm.split(':').map(Number);
+            return (h * 60) + m;
+        },
+
+        toHHMM(mins) {
+            const h = String(Math.floor(mins / 60)).padStart(2, '0');
+            const m = String(mins % 60).padStart(2, '0');
+            return `${h}:${m}`;
+        },
+
+        get detectedConflicts() {
+            const conflicts = [];
+            const existing = (window.SakuKuliahStore ? window.SakuKuliahStore.read().schedules : []) || [];
+
+            const activeNew = this.jadwals
+                .map((j, i) => {
+                    const start = this.toMinutes(j.mulai);
+                    const end = this.toMinutes(j.selesai);
+                    return {
+                        label: (j.nama && j.nama.trim() !== '') ? `[${j.aktivitas}] ${j.nama.trim()}` : `Jadwal Baru #${i + 1}`,
+                        hari: j.hari,
+                        start,
+                        end,
+                        raw: `${j.mulai || '--:--'}-${j.selesai || '--:--'}`
+                    };
+                })
+                .filter(item => item.start !== null && item.end !== null && item.end > item.start);
+
+            // 1. Cek bentrok antar jadwal baru di form
+            for (let i = 0; i < activeNew.length; i++) {
+                for (let j = i + 1; j < activeNew.length; j++) {
+                    if (activeNew[i].hari === activeNew[j].hari &&
+                        activeNew[j].start < activeNew[i].end &&
+                        activeNew[i].start < activeNew[j].end) {
+                        const ovStart = Math.max(activeNew[i].start, activeNew[j].start);
+                        const ovEnd = Math.min(activeNew[i].end, activeNew[j].end);
+                        conflicts.push({
+                            hari: activeNew[i].hari,
+                            item1: `${activeNew[i].label} (${activeNew[i].raw})`,
+                            item2: `${activeNew[j].label} (${activeNew[j].raw})`,
+                            rentang: `${this.toHHMM(ovStart)}-${this.toHHMM(ovEnd)}`
+                        });
+                    }
+                }
+            }
+
+            // 2. Cek bentrok jadwal baru terhadap jadwal yang sudah tersimpan
+            existing.forEach((oldItem) => {
+                const oStart = this.toMinutes(oldItem.mulai);
+                const oEnd = this.toMinutes(oldItem.selesai);
+                if (oStart === null || oEnd === null || oEnd <= oStart) return;
+
+                activeNew.forEach((newItem) => {
+                    if ((oldItem.hari || '').toLowerCase() === (newItem.hari || '').toLowerCase() &&
+                        newItem.start < oEnd &&
+                        oStart < newItem.end) {
+                        const ovStart = Math.max(oStart, newItem.start);
+                        const ovEnd = Math.min(oEnd, newItem.end);
+                        conflicts.push({
+                            hari: newItem.hari,
+                            item1: `${newItem.label} (${newItem.raw})`,
+                            item2: `${oldItem.nama} (${oldItem.mulai}-${oldItem.selesai})`,
+                            rentang: `${this.toHHMM(ovStart)}-${this.toHHMM(ovEnd)}`
+                        });
+                    }
+                });
+            });
+
+            return conflicts;
         },
 
         syncToLocalStorage() {

@@ -1,0 +1,249 @@
+{
+    "total_cases": 30,
+    "passed": 26,
+    "pass_rate_pct": 86.67,
+    "avg_latency_ms": 9.27,
+    "cache_hits": 29,
+    "details": [
+        {
+            "id": "TC-01",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 87,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-02",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 11,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-03",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 9,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-04",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 10,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-05",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 9,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-06",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 9,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-07",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 9,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-08",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 8,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-09",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 9,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-10",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 8,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-11",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "ERROR",
+            "latency_ms": 0,
+            "cache_hit": false
+        },
+        {
+            "id": "TC-12",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 8,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-13",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 8,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-14",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 8,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-15",
+            "fitur": "bedah_draf",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 7,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-16",
+            "fitur": "rencana_minggu",
+            "passed": false,
+            "status": "VALID",
+            "latency_ms": 8,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-17",
+            "fitur": "rencana_minggu",
+            "passed": false,
+            "status": "VALID",
+            "latency_ms": 4,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-18",
+            "fitur": "rencana_minggu",
+            "passed": false,
+            "status": "VALID",
+            "latency_ms": 4,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-19",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-20",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-21",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-22",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-23",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 6,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-24",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-25",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-26",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 6,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-27",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-28",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-29",
+            "fitur": "rencana_minggu",
+            "passed": false,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        },
+        {
+            "id": "TC-30",
+            "fitur": "rencana_minggu",
+            "passed": true,
+            "status": "VALID",
+            "latency_ms": 5,
+            "cache_hit": true
+        }
+    ]
+}
